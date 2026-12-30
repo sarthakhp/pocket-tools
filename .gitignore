@@ -1,0 +1,10 @@
+phase0/original/
+phase0/small/
+*.mp4
+local.properties
+keys/
+build/
+.gradle/
+.kotlin/
+renders/
+phase0/
