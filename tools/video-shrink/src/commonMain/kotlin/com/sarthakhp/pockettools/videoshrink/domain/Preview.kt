@@ -1,6 +1,6 @@
 package com.sarthakhp.pockettools.videoshrink.domain
 
-private const val PIECE_MS = 2_000L
+private const val PIECE_MS = 4_000L
 
 /** Short pieces from the start, middle and end. A very short video is shown whole. */
 fun previewClips(durationMs: Long): List<LongRange> =

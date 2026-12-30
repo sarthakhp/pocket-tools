@@ -31,7 +31,7 @@ class LearnedTest {
 
 class PreviewClipsTest {
     @Test fun takesStartMiddleAndEnd() =
-        assertEquals(listOf(0L..2_000L, 29_000L..31_000L, 58_000L..60_000L), previewClips(60_000))
+        assertEquals(listOf(0L..4_000L, 28_000L..32_000L, 56_000L..60_000L), previewClips(60_000))
 
     @Test fun showsAShortVideoWhole() = assertEquals(listOf(0L..5_000L), previewClips(5_000))
 }
