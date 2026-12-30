@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job as Task
 
@@ -27,11 +29,20 @@ class ShrinkService : Service() {
     private val notices by lazy { Notices(this) }
     private var worker: Task? = null
     private var current: Task? = null
+    private var lastStartId = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(PROGRESS_ID, progress("", null), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+        lastStartId = startId
+        // The system can refuse this when it restarts us in the background. The queue is on disk.
+        runCatching {
+            startForeground(PROGRESS_ID, progress("", null), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+        }.onFailure {
+            graph.log.add("could not run in the background", it)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == CANCEL) {
             graph.repository.running.value?.let { graph.repository.discard(it.jobId) }
             current?.cancel()
@@ -56,28 +67,47 @@ class ShrinkService : Service() {
                 .filter { it.state == JobState.ENCODING || it.state == JobState.VERIFYING }
                 .forEach { graph.repository.move(it.id, JobState.QUEUED) }
             while (true) {
-                val job = graph.engine.next() ?: break
+                val job = graph.engine.next()
+                if (job == null) {
+                    graph.repository.pause.value?.let { notices.tell(READY_ID, "Shrinking is waiting", it) }
+                    break
+                }
                 current = scope.launch { graph.engine.run(job) }
+                // Cancelling in the app only marks the job, so stop the encoder when that happens.
+                val cancelWatch = scope.launch {
+                    graph.repository.jobs.first { list -> list.any { it.id == job.id && it.state == JobState.CANCELLED } }
+                    current?.cancel()
+                }
                 current?.join()
+                cancelWatch.cancel()
                 report(job)
             }
         } finally {
             watcher.cancel()
             if (wake.isHeld) wake.release()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            // A video added while the queue was winding down must not be left waiting.
+            val more = graph.repository.pause.value == null &&
+                graph.repository.jobs.value.any { it.state == JobState.QUEUED }
+            if (more && scope.isActive) {
+                worker = scope.launch { work() }
+            } else {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelfResult(lastStartId)
+            }
         }
     }
 
+    /** Every way a job can end is announced, because the phone is usually locked by then. */
     private fun report(before: Job) {
         val job = graph.repository.job(before.id) ?: return
-        if (job.state == JobState.READY) {
-            notices.tell(
-                READY_ID,
-                "Ready to replace",
-                "${formatSize(job.source.sizeBytes)} is now ${formatSize(job.outputBytes)}. Delete the old one.",
-            )
+        val (title, text) = when (job.state) {
+            JobState.READY -> "Ready to replace" to
+                "${formatSize(job.source.sizeBytes)} is now ${formatSize(job.outputBytes)}. Delete the old one."
+            JobState.FAILED -> "Could not shrink a video" to job.reason.orEmpty()
+            JobState.NOT_WORTH_IT -> "Not worth shrinking" to "${job.source.name} is kept as it is."
+            else -> return
         }
+        notices.tell(READY_ID, title, text)
     }
 
     private fun progress(name: String, fraction: Float?) = notices.progress(

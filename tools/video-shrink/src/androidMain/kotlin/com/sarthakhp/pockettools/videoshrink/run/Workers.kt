@@ -27,6 +27,13 @@ class DetectWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 Notices(applicationContext).tell(DONE_ID, "Replaced", "${formatSize(saved)} saved.")
             }
         }
+        // Picks up a queue stopped by a reboot, a low battery or a full phone. Allowed from the
+        // background only with the battery exemption, so a refusal is not an error.
+        val graph = Graph.of(applicationContext)
+        if (graph.repository.hasUnfinished() && graph.repository.running.value == null) {
+            runCatching { ShrinkService.start(applicationContext) }
+                .onFailure { graph.log.add("queue not resumed from the background", it) }
+        }
         // A content trigger fires once, so it has to be armed again.
         if (tags.contains(TRIGGER)) arm(applicationContext, ExistingWorkPolicy.APPEND_OR_REPLACE)
         return Result.success()

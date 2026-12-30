@@ -54,8 +54,10 @@ class Engine(
             repository.update(id) { it.copy(source = source, state = JobState.ENCODING) }
             partial.delete()
             encoder.encode(source, job.preset, partial) { repository.running.value = Running(id, it) }
+            if (cancelled(id)) return partial.delete().let {}
             repository.move(id, JobState.VERIFYING)
             verify(source, job.preset, partial)?.let { return fail(id, "The small copy failed a check: $it.") }
+            if (cancelled(id)) return partial.delete().let {}
             finish(job, partial)
         } catch (cancel: CancellationException) {
             partial.delete()
@@ -68,6 +70,8 @@ class Engine(
             repository.running.value = null
         }
     }
+
+    private fun cancelled(id: String) = repository.job(id)?.state == JobState.CANCELLED
 
     private fun sameFile(job: Job): Boolean {
         val file = File(job.source.path)

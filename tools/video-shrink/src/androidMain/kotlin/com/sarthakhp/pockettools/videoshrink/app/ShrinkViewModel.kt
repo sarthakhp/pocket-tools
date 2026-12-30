@@ -114,7 +114,7 @@ class ShrinkViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun startQueue() {
-        if (graph.repository.jobs.value.any { it.state == JobState.QUEUED }) ShrinkService.start(getApplication())
+        if (graph.repository.hasUnfinished()) ShrinkService.start(getApplication())
     }
 
     fun check(onStillThere: () -> Unit) {

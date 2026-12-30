@@ -26,6 +26,11 @@ class Repository(private val store: JobStore, private val log: AppLog) {
         state.value = store.loadAll()
     }
 
+    /** Something is waiting, or was cut off half way by a crash, a reboot or the system. */
+    fun hasUnfinished() = state.value.any {
+        it.state == JobState.QUEUED || it.state == JobState.ENCODING || it.state == JobState.VERIFYING
+    }
+
     fun job(id: String) = state.value.firstOrNull { it.id == id }
 
     @Synchronized
