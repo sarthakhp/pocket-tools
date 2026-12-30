@@ -1,5 +1,7 @@
 package com.sarthakhp.pockettools.core
 
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.Context
 import android.os.BatteryManager
 import android.os.Environment
@@ -15,6 +17,20 @@ fun Context.busyReason(): String? {
         level in 1..14 && !battery.isCharging -> "The battery is low. Charge the phone."
         else -> null
     }
+}
+
+/** The battery temperature, the only one apps may read, and Android's own verdict on the heat. */
+fun Context.heatText(): String? {
+    val status = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val tenths = status?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
+    if (tenths <= 0) return null
+    val level = getSystemService(PowerManager::class.java).currentThermalStatus
+    val word = when {
+        level >= PowerManager.THERMAL_STATUS_SEVERE -> "Hot"
+        level >= PowerManager.THERMAL_STATUS_LIGHT -> "Warm"
+        else -> "Normal"
+    }
+    return "Phone ${tenths / 10}.${tenths % 10} °C · $word"
 }
 
 fun freeBytes(): Long = Environment.getExternalStorageDirectory().usableSpace

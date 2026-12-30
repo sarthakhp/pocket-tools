@@ -10,7 +10,7 @@ import com.sarthakhp.pockettools.videoshrink.domain.Video
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class Running(val jobId: String, val progress: Float, val startedMs: Long) {
+data class Running(val jobId: String, val progress: Float, val startedMs: Long, val heat: String? = null) {
     val remainingMs get() = remainingMillis(System.currentTimeMillis() - startedMs, progress)
 }
 

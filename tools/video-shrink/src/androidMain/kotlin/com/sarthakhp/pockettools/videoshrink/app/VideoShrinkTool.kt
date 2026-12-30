@@ -120,7 +120,7 @@ fun VideoShrinkTool(model: ShrinkViewModel, onExit: () -> Unit) {
             val pause by model.graph.repository.pause.collectAsState()
             if (job != null) {
                 val mine = running?.takeIf { it.jobId == job.id }
-                val ui = jobUi(job, dates, mine?.progress, mine?.remainingMs)
+                val ui = jobUi(job, dates, mine?.progress, mine?.remainingMs, mine?.heat)
                 val waiting = if (job.state == JobState.QUEUED) pause else null
                 JobScreen(ui.copy(banner = waiting ?: ui.banner), onBack = back, onAction = { action ->
                     when (action) {
@@ -179,7 +179,8 @@ private fun mainState(model: ShrinkViewModel, jobs: List<Job>): ShrinkState {
         running = current?.let {
             val item = jobItem(it, dates)
             val left = running?.remainingMs?.let { ms -> " · ${formatAbout(ms)} left" }.orEmpty()
-            ProgressUi(item.copy(detail = item.detail + left), running?.progress)
+            val heat = running?.heat?.let { text -> " · $text" }.orEmpty()
+            ProgressUi(item.copy(detail = item.detail + left + heat), running?.progress)
         },
         ready = jobs.filter { it.state == JobState.READY }.map { jobItem(it, dates) },
         attention = jobs.filter {

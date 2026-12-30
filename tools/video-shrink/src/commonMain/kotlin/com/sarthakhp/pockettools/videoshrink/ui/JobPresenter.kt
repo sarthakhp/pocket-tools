@@ -17,7 +17,7 @@ object JobAction {
 
 private val losses = listOf("Albums, favourite mark and caption", "Comments and shared links")
 
-fun jobUi(job: Job, dates: Dates, progress: Float?, remainingMs: Long? = null): JobUi {
+fun jobUi(job: Job, dates: Dates, progress: Float?, remainingMs: Long? = null, heat: String? = null): JobUi {
     val before = formatSize(job.source.sizeBytes)
     val after = formatSize(job.outputBytes)
     val base = JobUi(
@@ -32,6 +32,7 @@ fun jobUi(job: Job, dates: Dates, progress: Float?, remainingMs: Long? = null): 
             caption = remainingMs?.let { "${formatAbout(it).replaceFirstChar(Char::uppercase)} left · ${base.caption}" }
                 ?: base.caption,
             busy = true,
+            banner = heat,
             progress = progress.takeIf { job.state == JobState.ENCODING },
             secondary = listOf(ActionUi(discard, "Cancel")),
         )

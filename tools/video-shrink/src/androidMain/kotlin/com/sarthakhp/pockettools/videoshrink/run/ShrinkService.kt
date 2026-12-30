@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
+import com.sarthakhp.pockettools.core.busyReason
 import com.sarthakhp.pockettools.videoshrink.domain.Job
 import com.sarthakhp.pockettools.videoshrink.domain.JobState
 import com.sarthakhp.pockettools.videoshrink.domain.formatSize
@@ -15,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
@@ -22,6 +24,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job as Task
 
 private const val CANCEL = "cancel"
+private const val RETRY_MS = 60_000L
+
+/** Waiting counts against the system's daily limit, so give up after an hour. */
+private const val MAX_RETRIES = 60
 
 /** Keeps encoding alive while the app is in the background. */
 class ShrinkService : Service() {
@@ -62,7 +68,8 @@ class ShrinkService : Service() {
         val watcher = scope.launch {
             graph.repository.running.collect { running ->
                 val job = running?.let { graph.repository.job(it.jobId) } ?: return@collect
-                val left = running.remainingMs?.let { "${formatAbout(it)} left" }
+                val left = listOfNotNull(running.remainingMs?.let { "${formatAbout(it)} left" }, running.heat)
+                    .joinToString(" · ").ifEmpty { null }
                 notices.update(progress(job.source.name, running.progress, left))
             }
         }
@@ -71,12 +78,23 @@ class ShrinkService : Service() {
             graph.repository.jobs.value
                 .filter { it.state == JobState.ENCODING || it.state == JobState.VERIFYING }
                 .forEach { graph.repository.move(it.id, JobState.QUEUED) }
+            var retries = 0
             while (true) {
                 val job = graph.engine.next()
                 if (job == null) {
-                    graph.repository.pause.value?.let { notices.tell(READY_ID, "Shrinking is waiting", it) }
+                    val reason = graph.repository.pause.value ?: break
+                    // Heat and low battery pass by themselves, so wait here. The rest needs the owner.
+                    if (busyReason() != null && retries++ < MAX_RETRIES) {
+                        notices.update(waiting(reason))
+                        if (wake.isHeld) wake.release()
+                        delay(RETRY_MS)
+                        wake.acquire(6 * 60 * 60 * 1000L)
+                        continue
+                    }
+                    notices.tell(READY_ID, "Shrinking is waiting", reason)
                     break
                 }
+                retries = 0
                 current = scope.launch { graph.engine.run(job) }
                 // Cancelling in the app only marks the job, so stop the encoder when that happens.
                 val cancelWatch = scope.launch {
@@ -101,6 +119,16 @@ class ShrinkService : Service() {
             }
         }
     }
+
+    private fun waiting(reason: String) = notices.progress(
+        "$reason It continues by itself.",
+        null,
+        null,
+        PendingIntent.getService(
+            this, 1, Intent(this, ShrinkService::class.java).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE,
+        ),
+        "Shrinking is waiting",
+    )
 
     /** Every way a job can end is announced, because the phone is usually locked by then. */
     private fun report(before: Job) {

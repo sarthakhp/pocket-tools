@@ -1,5 +1,6 @@
 package com.sarthakhp.pockettools.videoshrink.run
 
+import com.sarthakhp.pockettools.core.heatText
 import android.content.Context
 import com.sarthakhp.pockettools.core.AppLog
 import com.sarthakhp.pockettools.core.busyReason
@@ -54,7 +55,7 @@ class Engine(
             repository.update(id) { it.copy(source = source, state = JobState.ENCODING) }
             partial.delete()
             val started = System.currentTimeMillis()
-            encoder.encode(source, job.preset, partial) { repository.running.value = Running(id, it, started) }
+            encoder.encode(source, job.preset, partial) { repository.running.value = Running(id, it, started, context.heatText()) }
             val took = System.currentTimeMillis() - started
             repository.update(id) { if (it.state == JobState.CANCELLED) it else it.copy(encodeMs = took) }
             if (cancelled(id)) return partial.delete().let {}
