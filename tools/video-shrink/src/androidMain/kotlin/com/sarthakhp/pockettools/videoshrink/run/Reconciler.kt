@@ -7,6 +7,7 @@ import com.sarthakhp.pockettools.videoshrink.data.Placer
 import com.sarthakhp.pockettools.videoshrink.domain.Job
 import com.sarthakhp.pockettools.videoshrink.domain.JobState
 import com.sarthakhp.pockettools.videoshrink.domain.Step
+import com.sarthakhp.pockettools.videoshrink.domain.mayDiscard
 import com.sarthakhp.pockettools.videoshrink.domain.nextStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -21,6 +22,7 @@ class Reconciler(
     private val placer: Placer,
     private val library: MediaLibrary,
     private val log: AppLog,
+    private val onReplaced: (Job) -> Unit,
 ) {
     private val lock = Mutex()
 
@@ -39,6 +41,16 @@ class Reconciler(
     suspend fun placeAnyway(id: String) {
         repository.move(id, JobState.PLACING)
         run()
+    }
+
+    /** Drops a job and its small copy. Returns false, changing nothing, if that is not safe. */
+    suspend fun discard(id: String): Boolean = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val job = repository.job(id) ?: return@withLock true
+            val safe = mayDiscard(job.state, observer.observe(job).original)
+            if (safe) repository.discard(id) else log.add("kept the small copy of ${job.source.name}")
+            safe
+        }
     }
 
     private suspend fun apply(job: Job): Job? {
@@ -63,10 +75,12 @@ class Reconciler(
         placer.scan(job.source.path)
         val placed = library.byPath(job.source.path)?.video
         val dateKept = placed != null && abs(placed.dateTakenMs - job.source.dateTakenMs) < 2000
-        return repository.move(
+        val done = repository.move(
             job.id,
             JobState.DONE,
             if (dateKept) null else "Check the date of this video in Google Photos.",
         )
+        done?.let(onReplaced)
+        return done
     }
 }

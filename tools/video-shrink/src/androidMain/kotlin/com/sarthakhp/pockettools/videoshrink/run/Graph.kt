@@ -13,13 +13,20 @@ import com.sarthakhp.pockettools.videoshrink.data.ShareResolver
 /** Everything the tool needs, built once per process. */
 class Graph private constructor(context: Context) {
     val log = AppLog(context)
+    private val notices = Notices(context)
     val library = MediaLibrary(context)
     val store = JobStore()
     val settings = Settings(context)
     val repository = Repository(store, log)
     val encoder = Media3Encoder(context)
     val engine = Engine(context, repository, store, encoder, log)
-    val reconciler = Reconciler(repository, Observer(library, store), Placer(context, store), library, log)
+    val reconciler = Reconciler(repository, Observer(library, store), Placer(context, store), library, log) { job ->
+        notices.tell(
+            DONE_ID,
+            "Replaced. Now check the backup",
+            "Keep the trash until ${job.source.name} shows Backed up in Google Photos.",
+        )
+    }
     val shares = ShareResolver(context, library)
 
     companion object {

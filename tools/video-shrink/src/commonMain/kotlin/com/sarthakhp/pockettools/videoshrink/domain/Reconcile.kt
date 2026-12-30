@@ -50,3 +50,14 @@ fun nextStep(state: JobState, seen: Observation): Step {
         Original.MOVED -> Step.Ask(Question.ORIGINAL_MOVED)
     }
 }
+
+/**
+ * Whether a job may be dropped along with its small copy. Once a small copy exists, it goes only
+ * while the original is still on the phone. Otherwise it could be the last copy outside the trash.
+ */
+fun mayDiscard(state: JobState, original: Original): Boolean = when (state) {
+    JobState.READY, JobState.NEEDS_ANSWER ->
+        original == Original.UNCHANGED || original == Original.CHANGED || original == Original.MOVED
+    JobState.PLACING -> false
+    else -> true
+}

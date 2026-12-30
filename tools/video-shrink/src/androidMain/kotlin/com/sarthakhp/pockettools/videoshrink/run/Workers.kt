@@ -21,11 +21,7 @@ import java.util.concurrent.TimeUnit
 class DetectWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (hasAllFilesAccess()) {
-            val replaced = Graph.of(applicationContext).reconciler.run()
-            if (replaced.isNotEmpty()) {
-                val saved = replaced.sumOf { it.source.sizeBytes - it.outputBytes }
-                Notices(applicationContext).tell(DONE_ID, "Replaced", "${formatSize(saved)} saved.")
-            }
+            Graph.of(applicationContext).reconciler.run()
         }
         // Picks up a queue stopped by a reboot, a low battery or a full phone. Allowed from the
         // background only with the battery exemption, so a refusal is not an error.

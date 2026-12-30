@@ -124,6 +124,13 @@ class ShrinkViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun discard(id: String, onDone: () -> Unit, onKept: () -> Unit) {
+        viewModelScope.launch {
+            if (graph.reconciler.discard(id)) onDone() else onKept()
+            startQueue()
+        }
+    }
+
     fun placeAnyway(id: String) {
         viewModelScope.launch {
             graph.reconciler.placeAnyway(id)

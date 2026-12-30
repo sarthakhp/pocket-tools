@@ -126,10 +126,13 @@ fun VideoShrinkTool(model: ShrinkViewModel, onExit: () -> Unit) {
                             Toast.makeText(activity, "Nothing has changed yet.", Toast.LENGTH_SHORT).show()
                         }
                         JobAction.PLACE -> model.placeAnyway(job.id)
-                        JobAction.DISCARD -> {
-                            model.graph.repository.discard(job.id)
-                            model.startQueue()
-                            back()
+                        JobAction.DISCARD -> model.discard(job.id, onDone = { back() }) {
+                            Toast.makeText(
+                                activity,
+                                "Kept. Your original is no longer on the phone. Restore it from the " +
+                                    "Google Photos trash first.",
+                                Toast.LENGTH_LONG,
+                            ).show()
                         }
                         JobAction.RETRY -> {
                             val video = model.videos.firstOrNull { it.path == job.source.path }

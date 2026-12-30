@@ -49,7 +49,8 @@ fun jobUi(job: Job, dates: Dates, progress: Float?): JobUi {
         JobState.DONE -> base.copy(
             headline = after,
             caption = "Replaced · was $before · ${base.caption}",
-            banner = job.reason ?: "The old video stays in the Google Photos trash for 60 days.",
+            banner = job.reason ?: "Check this video shows Backed up in Google Photos. Until then, do not empty the trash. " +
+                "The old video stays there for 60 days.",
             warning = job.reason != null,
             primary = ActionUi(JobAction.PLAY, "Open in Google Photos"),
         )
@@ -62,31 +63,31 @@ fun jobUi(job: Job, dates: Dates, progress: Float?): JobUi {
 }
 
 private fun answer(job: Job, base: JobUi): JobUi {
-    val gone = "This is the only small copy. If the original is not in the Google Photos trash or cloud, " +
-        "the video is lost."
+    val check = ActionUi(JobAction.CHECK, "Check again")
     return when (job.question) {
         Question.NAME_TAKEN -> base.copy(
             banner = "Another file now has this name, so nothing was changed. Move or rename it, then check again.",
             warning = true,
-            primary = ActionUi(JobAction.CHECK, "Check again"),
-            secondary = listOf(ActionUi(JobAction.DISCARD, "Remove the small copy", gone)),
+            primary = check,
+        )
+        Question.ORIGINAL_MOVED -> base.copy(
+            banner = "The original seems to have moved to another folder.",
+            warning = true,
+            primary = check,
+            secondary = listOf(placeAnyway, ActionUi(JobAction.DISCARD, "Keep the original", "The small copy is removed.")),
         )
         else -> base.copy(
-            banner = if (job.question == Question.ORIGINAL_MOVED) {
-                "The original seems to have moved to another folder."
-            } else {
-                "The original left the phone but is not in the trash. It may still be in your cloud."
-            },
+            banner = "The original left the phone but is not in the trash. It may still be in your cloud. " +
+                "The small copy is kept until the original is back or you add the copy.",
             warning = true,
-            primary = ActionUi(JobAction.CHECK, "Check again"),
-            secondary = listOf(
-                ActionUi(
-                    JobAction.PLACE,
-                    "Add the small copy anyway",
-                    "If the original is still in your cloud, you will see this video twice.",
-                ),
-                ActionUi(JobAction.DISCARD, "Remove the small copy", gone),
-            ),
+            primary = check,
+            secondary = listOf(placeAnyway),
         )
     }
 }
+
+private val placeAnyway = ActionUi(
+    JobAction.PLACE,
+    "Add the small copy anyway",
+    "If the original is still in your cloud, you will see this video twice.",
+)

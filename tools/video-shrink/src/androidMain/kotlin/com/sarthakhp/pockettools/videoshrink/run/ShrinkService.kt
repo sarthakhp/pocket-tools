@@ -44,7 +44,10 @@ class ShrinkService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == CANCEL) {
-            graph.repository.running.value?.let { graph.repository.discard(it.jobId) }
+            graph.repository.running.value?.let { running ->
+                // Only a running encode, which has no finished copy to lose.
+                graph.repository.discard(running.jobId)
+            }
             current?.cancel()
         }
         if (worker?.isActive != true) worker = scope.launch { work() }

@@ -47,6 +47,16 @@ class ReconcileTest {
     }
 }
 
+class DiscardTest {
+    @Test fun keepsTheCopyOnceTheOriginalIsGone() {
+        assertEquals(false, mayDiscard(JobState.READY, Original.TRASHED))
+        assertEquals(false, mayDiscard(JobState.NEEDS_ANSWER, Original.MISSING))
+        assertEquals(false, mayDiscard(JobState.PLACING, Original.UNCHANGED))
+        assertEquals(true, mayDiscard(JobState.READY, Original.UNCHANGED))
+        assertEquals(true, mayDiscard(JobState.ENCODING, Original.MISSING))
+    }
+}
+
 class MatchingTest {
     @Test fun readsEmbeddedId() = assertEquals(
         42L,
