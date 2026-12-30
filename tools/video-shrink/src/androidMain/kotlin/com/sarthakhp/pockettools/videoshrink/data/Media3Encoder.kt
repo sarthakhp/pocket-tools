@@ -8,6 +8,7 @@ import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -28,7 +29,7 @@ class Media3Encoder(private val context: Context) : Encoder {
         video: Video,
         preset: Preset,
         output: File,
-        clipMs: LongRange?,
+        clipsMs: List<LongRange>,
         onProgress: (Float) -> Unit,
     ) = withContext(Dispatchers.Main) {
         val done = CompletableDeferred<Unit>()
@@ -51,7 +52,13 @@ class Media3Encoder(private val context: Context) : Encoder {
                 }
             })
             .build()
-        transformer.start(item(video, preset, clipMs), output.path)
+        if (clipsMs.isEmpty()) {
+            transformer.start(item(video, preset, null), output.path)
+        } else {
+            val pieces = clipsMs.map { item(video, preset, it) }
+            val sequence = EditedMediaItemSequence.Builder(pieces).build()
+            transformer.start(Composition.Builder(sequence).build(), output.path)
+        }
         try {
             val progress = ProgressHolder()
             while (!done.isCompleted) {

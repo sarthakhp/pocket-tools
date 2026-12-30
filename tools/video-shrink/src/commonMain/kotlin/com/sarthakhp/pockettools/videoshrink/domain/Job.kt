@@ -20,6 +20,8 @@ data class Job(
     val outputBytes: Long = 0,
     val reason: String? = null,
     val question: Question? = null,
+    /** How long encoding took, for later time estimates. */
+    val encodeMs: Long = 0,
 ) {
     val active get() = state !in finished
     val savedBytes get() = if (state == JobState.DONE) source.sizeBytes - outputBytes else 0L

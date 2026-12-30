@@ -17,6 +17,7 @@ import com.sarthakhp.pockettools.ui.ScreenScaffold
 import com.sarthakhp.pockettools.ui.SecondaryButton
 import com.sarthakhp.pockettools.ui.Section
 import com.sarthakhp.pockettools.ui.Thumbnail
+import com.sarthakhp.pockettools.videoshrink.domain.formatResolution
 
 data class PresetOptionUi(
     val id: String,
@@ -42,6 +43,7 @@ data class PresetState(
     val refusal: String? = null,
     /** Shown when the chosen option cannot be used. */
     val hint: String? = null,
+    val time: String? = null,
 )
 
 sealed interface PresetEvent {
@@ -96,7 +98,7 @@ private fun Details(state: PresetState, onEvent: (PresetEvent) -> Unit) {
         Section("Resolution")
         ChipRow {
             custom.sides.forEach { side ->
-                Chip("${side}p", side == custom.shortSide) { onEvent(PresetEvent.Custom(side, custom.megabits)) }
+                Chip(formatResolution(side), side == custom.shortSide) { onEvent(PresetEvent.Custom(side, custom.megabits)) }
             }
         }
         Section("Megabits per second")
@@ -108,5 +110,6 @@ private fun Details(state: PresetState, onEvent: (PresetEvent) -> Unit) {
     }
     SecondaryButton("View in Google Photos") { onEvent(PresetEvent.View) }
     state.hint?.let { Banner(it, warning = true) }
+    state.time?.let { BodyText(it, quiet = false) }
     BodyText("Sizes are estimates. Your original stays until you delete it yourself.")
 }

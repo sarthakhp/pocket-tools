@@ -1,5 +1,6 @@
 package com.sarthakhp.pockettools.videoshrink.ui
 
+import com.sarthakhp.pockettools.videoshrink.domain.formatAbout
 import com.sarthakhp.pockettools.videoshrink.domain.Job
 import com.sarthakhp.pockettools.videoshrink.domain.JobState
 import com.sarthakhp.pockettools.videoshrink.domain.Question
@@ -16,7 +17,7 @@ object JobAction {
 
 private val losses = listOf("Albums, favourite mark and caption", "Comments and shared links")
 
-fun jobUi(job: Job, dates: Dates, progress: Float?): JobUi {
+fun jobUi(job: Job, dates: Dates, progress: Float?, remainingMs: Long? = null): JobUi {
     val before = formatSize(job.source.sizeBytes)
     val after = formatSize(job.outputBytes)
     val base = JobUi(
@@ -28,6 +29,8 @@ fun jobUi(job: Job, dates: Dates, progress: Float?): JobUi {
     val discard = JobAction.DISCARD
     return when (job.state) {
         JobState.QUEUED, JobState.ENCODING, JobState.VERIFYING -> base.copy(
+            caption = remainingMs?.let { "${formatAbout(it).replaceFirstChar(Char::uppercase)} left · ${base.caption}" }
+                ?: base.caption,
             busy = true,
             progress = progress.takeIf { job.state == JobState.ENCODING },
             secondary = listOf(ActionUi(discard, "Cancel")),

@@ -1,5 +1,7 @@
 package com.sarthakhp.pockettools.videoshrink.ui
 
+import com.sarthakhp.pockettools.videoshrink.domain.formatAbout
+import com.sarthakhp.pockettools.videoshrink.domain.Learned
 import com.sarthakhp.pockettools.ui.MediaItemUi
 import com.sarthakhp.pockettools.videoshrink.domain.Job
 import com.sarthakhp.pockettools.videoshrink.domain.JobState
@@ -20,8 +22,8 @@ fun interface Dates {
 /** Key the thumbnail loader understands: the media id, then the path. */
 val Video.thumbnailKey get() = "$mediaId|$path"
 
-fun videoItem(video: Video, dates: Dates): MediaItemUi {
-    val saving = video.sizeBytes - estimateBytes(video, Preset.Balanced)
+fun videoItem(video: Video, dates: Dates, learned: Learned = Learned()): MediaItemUi {
+    val saving = video.sizeBytes - learned.bytes(video, Preset.Balanced)
     return MediaItemUi(
         key = video.thumbnailKey,
         title = dates.format(video.dateTakenMs),
@@ -67,10 +69,17 @@ fun savedText(jobs: List<Job>): Pair<String, String> {
 private fun savingLabel(video: Video, bytes: Long) =
     if (worthIt(video.sizeBytes, bytes)) "saves ${(savingShare(video.sizeBytes, bytes) * 100).toInt()}%" else "too small"
 
-fun presetState(video: Video, selected: String, custom: CustomUi, refusal: String?, dates: Dates): PresetState {
+fun presetState(
+    video: Video,
+    selected: String,
+    custom: CustomUi,
+    refusal: String?,
+    dates: Dates,
+    learned: Learned = Learned(),
+): PresetState {
     val choices = Preset.all + Preset.custom(custom.shortSide, custom.megabits)
     val options = choices.map { preset ->
-        val bytes = estimateBytes(video, preset)
+        val bytes = learned.bytes(video, preset)
         val side = formatResolution(preset.outputShortSide(video))
         val detail = when (preset.id) {
             "keep4k" -> "Same sharpness, lighter file"
@@ -83,7 +92,7 @@ fun presetState(video: Video, selected: String, custom: CustomUi, refusal: Strin
         PresetOptionUi(preset.id, title, detail, formatSize(bytes), savingLabel(video, bytes))
     }
     val chosen = choices.first { it.id == selected }
-    val tooSmall = if (worthIt(video.sizeBytes, estimateBytes(video, chosen))) null else {
+    val tooSmall = if (worthIt(video.sizeBytes, learned.bytes(video, chosen))) null else {
         "This choice would save very little. Pick a smaller one."
     }
     return PresetState(
@@ -94,8 +103,13 @@ fun presetState(video: Video, selected: String, custom: CustomUi, refusal: Strin
         originalSize = formatSize(video.sizeBytes),
         options = options,
         selected = selected,
-        custom = custom.copy(sides = custom.sides.filter { it <= video.shortSide }),
+        // Only sizes this video can have: its own, and the smaller standard ones.
+        custom = custom.copy(
+            shortSide = minOf(custom.shortSide, video.shortSide),
+            sides = (listOf(video.shortSide) + custom.sides.filter { it < video.shortSide }).sortedDescending(),
+        ),
         refusal = refusal,
+        time = learned.millis(video, chosen)?.let { "Shrinking will take ${formatAbout(it)}." },
         hint = tooSmall,
     )
 }

@@ -53,7 +53,10 @@ class Engine(
             if (!sameFile(job)) return fail(id, "The original changed or moved. Share it again.")
             repository.update(id) { it.copy(source = source, state = JobState.ENCODING) }
             partial.delete()
-            encoder.encode(source, job.preset, partial) { repository.running.value = Running(id, it) }
+            val started = System.currentTimeMillis()
+            encoder.encode(source, job.preset, partial) { repository.running.value = Running(id, it, started) }
+            val took = System.currentTimeMillis() - started
+            repository.update(id) { if (it.state == JobState.CANCELLED) it else it.copy(encodeMs = took) }
             if (cancelled(id)) return partial.delete().let {}
             repository.move(id, JobState.VERIFYING)
             verify(source, job.preset, partial)?.let { return fail(id, "The small copy failed a check: $it.") }

@@ -1,5 +1,6 @@
 package com.sarthakhp.pockettools
 
+import com.sarthakhp.pockettools.videoshrink.domain.Learned
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
@@ -75,7 +76,7 @@ private fun Home(shrink: ShrinkViewModel, go: (Screen) -> Unit) {
     }
     HomeScreen(
         HomeState(saved, caption, Tools.all.map { it.copy(status = status) }, "Biggest videos",
-            top.map { videoItem(it, phoneDates) }),
+            top.map { videoItem(it, phoneDates, Learned(jobs)) }),
         onTool = { id ->
             shrink.home()
             go(Screen.Tool(id))

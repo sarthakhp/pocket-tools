@@ -1,5 +1,6 @@
 package com.sarthakhp.pockettools.videoshrink.run
 
+import com.sarthakhp.pockettools.videoshrink.domain.formatAbout
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -61,7 +62,8 @@ class ShrinkService : Service() {
         val watcher = scope.launch {
             graph.repository.running.collect { running ->
                 val job = running?.let { graph.repository.job(it.jobId) } ?: return@collect
-                notices.update(progress(job.source.name, running.progress))
+                val left = running.remainingMs?.let { "${formatAbout(it)} left" }
+                notices.update(progress(job.source.name, running.progress, left))
             }
         }
         try {
@@ -113,9 +115,10 @@ class ShrinkService : Service() {
         notices.tell(READY_ID, title, text)
     }
 
-    private fun progress(name: String, fraction: Float?) = notices.progress(
+    private fun progress(name: String, fraction: Float?, left: String? = null) = notices.progress(
         name,
         fraction,
+        left,
         PendingIntent.getService(
             this, 1, Intent(this, ShrinkService::class.java).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE,
         ),

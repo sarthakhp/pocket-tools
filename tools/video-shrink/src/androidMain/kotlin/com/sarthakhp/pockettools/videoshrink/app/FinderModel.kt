@@ -1,5 +1,6 @@
 package com.sarthakhp.pockettools.videoshrink.app
 
+import com.sarthakhp.pockettools.videoshrink.domain.Learned
 import com.sarthakhp.pockettools.videoshrink.domain.Preset
 import com.sarthakhp.pockettools.videoshrink.domain.Video
 import com.sarthakhp.pockettools.videoshrink.domain.estimateBytes
@@ -25,7 +26,7 @@ data class Filters(val active: Set<String> = emptySet(), val month: String? = nu
 }
 
 /** Videos ordered by how much space shrinking would free, narrowed by the chosen chips. */
-fun finderState(videos: List<Video>, filters: Filters): FinderState {
+fun finderState(videos: List<Video>, filters: Filters, learned: Learned): FinderState {
     val folders = videos.groupBy { it.folder }.entries
         .sortedByDescending { entry -> entry.value.sumOf { it.sizeBytes } }
         .take(4)
@@ -44,6 +45,6 @@ fun finderState(videos: List<Video>, filters: Filters): FinderState {
     return FinderState(
         filters = chips,
         months = months.map { FilterUi(it, it, it == filters.month) },
-        items = shown.map { videoItem(it, phoneDates) },
+        items = shown.map { videoItem(it, phoneDates, learned) },
     )
 }

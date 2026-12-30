@@ -1,5 +1,7 @@
 package com.sarthakhp.pockettools.videoshrink.app
 
+import com.sarthakhp.pockettools.videoshrink.domain.formatAbout
+import com.sarthakhp.pockettools.videoshrink.domain.Learned
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -66,7 +68,7 @@ fun VideoShrinkTool(model: ShrinkViewModel, onExit: () -> Unit) {
         })
 
         Page.Finder -> FinderScreen(
-            if (model.loading) FinderState(loading = true) else finderState(model.videos, model.filters),
+            if (model.loading) FinderState(loading = true) else finderState(model.videos, model.filters, Learned(jobs)),
             onFilter = { model.filters = model.filters.toggle(it) },
             onMonth = { model.filters = model.filters.pickMonth(it) },
             onPick = { key -> model.videos.firstOrNull { it.thumbnailKey == key }?.let(model::choose) },
@@ -75,7 +77,7 @@ fun VideoShrinkTool(model: ShrinkViewModel, onExit: () -> Unit) {
         )
 
         Page.Shared -> FinderScreen(
-            FinderState(title = "Pick a shared video", items = model.shared.map { videoItem(it, dates) }),
+            FinderState(title = "Pick a shared video", items = model.shared.map { videoItem(it, dates, Learned(jobs)) }),
             onFilter = {},
             onMonth = {},
             onPick = { key -> model.shared.firstOrNull { it.thumbnailKey == key }?.let(model::choose) },
@@ -94,7 +96,7 @@ fun VideoShrinkTool(model: ShrinkViewModel, onExit: () -> Unit) {
             val state = if (video == null) {
                 PresetState(loading = "Reading the video")
             } else {
-                presetState(video, model.preset, model.custom, refusal(video), dates)
+                presetState(video, model.preset, model.custom, refusal(video), dates, Learned(jobs))
             }
             PresetScreen(state, onBack = back, onEvent = { event ->
                 val chosen = (Preset.all + Preset.custom(model.custom.shortSide, model.custom.megabits))
@@ -117,7 +119,8 @@ fun VideoShrinkTool(model: ShrinkViewModel, onExit: () -> Unit) {
             val running by model.graph.repository.running.collectAsState()
             val pause by model.graph.repository.pause.collectAsState()
             if (job != null) {
-                val ui = jobUi(job, dates, running?.takeIf { it.jobId == job.id }?.progress)
+                val mine = running?.takeIf { it.jobId == job.id }
+                val ui = jobUi(job, dates, mine?.progress, mine?.remainingMs)
                 val waiting = if (job.state == JobState.QUEUED) pause else null
                 JobScreen(ui.copy(banner = waiting ?: ui.banner), onBack = back, onAction = { action ->
                     when (action) {
@@ -173,13 +176,17 @@ private fun mainState(model: ShrinkViewModel, jobs: List<Job>): ShrinkState {
         savedCaption = caption,
         permission = model.access,
         pause = pause,
-        running = current?.let { ProgressUi(jobItem(it, dates), running?.progress) },
+        running = current?.let {
+            val item = jobItem(it, dates)
+            val left = running?.remainingMs?.let { ms -> " · ${formatAbout(ms)} left" }.orEmpty()
+            ProgressUi(item.copy(detail = item.detail + left), running?.progress)
+        },
         ready = jobs.filter { it.state == JobState.READY }.map { jobItem(it, dates) },
         attention = jobs.filter {
             it.state == JobState.NEEDS_ANSWER || (it.state == JobState.FAILED && now - it.updatedMs < DAY_MS)
         }.map { jobItem(it, dates) },
         waiting = jobs.filter { it.state == JobState.QUEUED && it.id != current?.id }.map { jobItem(it, dates) },
-        suggestions = suggestions(model.videos, taken).take(8).map { videoItem(it, dates) },
+        suggestions = suggestions(model.videos, taken).take(8).map { videoItem(it, dates, Learned(jobs)) },
         loading = model.loading && model.access == null,
     )
 }

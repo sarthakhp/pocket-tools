@@ -70,6 +70,8 @@ class ShrinkViewModel(application: Application) : AndroidViewModel(application) 
 
     fun choose(video: Video) {
         inspected = null
+        // A choice clamped for a small video must not carry over to the next one.
+        custom = custom.copy(shortSide = 1080)
         open(Page.Choose(video))
         viewModelScope.launch {
             inspected = withContext(Dispatchers.IO) { runCatching { video.inspected() }.getOrDefault(video) }

@@ -1,5 +1,6 @@
 package com.sarthakhp.pockettools.videoshrink.run
 
+import com.sarthakhp.pockettools.videoshrink.domain.remainingMillis
 import com.sarthakhp.pockettools.core.AppLog
 import com.sarthakhp.pockettools.videoshrink.data.JobStore
 import com.sarthakhp.pockettools.videoshrink.domain.Job
@@ -9,7 +10,9 @@ import com.sarthakhp.pockettools.videoshrink.domain.Video
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class Running(val jobId: String, val progress: Float)
+data class Running(val jobId: String, val progress: Float, val startedMs: Long) {
+    val remainingMs get() = remainingMillis(System.currentTimeMillis() - startedMs, progress)
+}
 
 /** The list of jobs. Every change is written to disk before it is shown or acted on. */
 class Repository(private val store: JobStore, private val log: AppLog) {

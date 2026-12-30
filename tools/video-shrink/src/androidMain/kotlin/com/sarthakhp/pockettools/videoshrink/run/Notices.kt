@@ -20,11 +20,11 @@ class Notices(private val context: Context) {
         createNotificationChannel(NotificationChannel(NEWS, "Videos", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
-    fun progress(name: String, fraction: Float?, cancel: PendingIntent): Notification =
+    fun progress(name: String, fraction: Float?, left: String?, cancel: PendingIntent): Notification =
         Notification.Builder(context, PROGRESS)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("Shrinking video")
-            .setContentText(name)
+            .setContentText(listOfNotNull(left, name).joinToString(" · "))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, ((fraction ?: 0f) * 100).toInt(), fraction == null)

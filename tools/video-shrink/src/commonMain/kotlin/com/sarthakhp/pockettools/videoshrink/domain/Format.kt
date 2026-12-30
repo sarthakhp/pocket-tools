@@ -22,4 +22,14 @@ fun formatDuration(ms: Long): String {
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$s" else "$m:$s"
 }
 
+/** A rough time in words, never more precise than it can be. */
+fun formatAbout(ms: Long): String {
+    val seconds = ms / 1000
+    return when {
+        seconds < 50 -> "less than a minute"
+        seconds < 3600 -> "about ${(seconds + 30) / 60} min"
+        else -> "about ${seconds / 3600} h ${seconds % 3600 / 60} min"
+    }
+}
+
 fun formatResolution(shortSide: Int): String = if (shortSide >= 2000) "4K" else "${shortSide}p"

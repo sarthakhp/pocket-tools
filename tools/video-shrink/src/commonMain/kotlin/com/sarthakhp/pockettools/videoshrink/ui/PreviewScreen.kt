@@ -32,7 +32,7 @@ fun PreviewScreen(state: PreviewState, onBack: () -> Unit, player: @Composable (
         when {
             state.error != null -> EmptyState("No preview", state.error)
             state.making != null -> {
-                EmptyState("Making a short sample", "Five seconds from the middle of the video.")
+                EmptyState("Making a short sample", "A bit from the start, middle and end.")
                 ProgressBar(state.making.takeIf { it > 0f })
             }
             else -> {
